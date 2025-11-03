@@ -1,39 +1,53 @@
 import React, { useEffect, useState } from "react";
 import { api } from "../api/api";
-import { useNavigate } from "react-router-dom";
 
 interface UsersListProps {
   userId: string;
   onLogout: () => void;
+  onSelectUser: (receiverId: string) => void;
 }
 
-const UsersList: React.FC<UsersListProps> = ({ userId, onLogout }) => {
+const UsersList: React.FC<UsersListProps> = ({ userId, onSelectUser }) => {
   const [users, setUsers] = useState<any[]>([]);
-  const navigate = useNavigate();
 
   useEffect(() => {
-    api.get("/user").then((res) => setUsers(res.data));
-  }, []);
+    api
+      .get("/user")
+      .then((res) => {
+        const allUsers = res.data.data || [];
+        const filteredUsers = allUsers.filter((u: any) => u._id !== userId);
+        setUsers(filteredUsers);
+      })
+      .catch((err) => console.error("Failed to fetch users:", err));
+  }, [userId]);
 
   return (
-    <div className="h-screen bg-gray-100 flex flex-col">
-      <div className="bg-blue-600 text-white p-4 flex justify-between items-center">
-        <h2 className="text-xl font-bold">Chat Users</h2>
-        <button onClick={onLogout} className="bg-white text-blue-600 px-3 py-1 rounded-md">
-          Logout
-        </button>
-      </div>
-      <div className="flex-1 p-4 space-y-2 overflow-y-auto">
-        {users.map((user) => (
+    <div className="p-2 sm:p-4 overflow-y-auto h-full max-h-[80vh]">
+      {users.map((user) => (
+        <div
+          key={user._id}
+          onClick={() => onSelectUser(user._id)}
+          className="flex items-center gap-3 p-3 cursor-pointer rounded-lg 
+                     hover:bg-blue-100 transition-all duration-200 border-b border-gray-200
+                     sm:gap-4 sm:p-4"
+        >
           <div
-            key={user._id}
-            onClick={() => navigate(`/chat/${user._id}`)}
-            className="bg-white shadow-sm rounded-md p-3 cursor-pointer hover:bg-blue-50"
+            className="w-10 h-10 sm:w-12 sm:h-12 bg-blue-100 border border-blue-600 rounded-full 
+                       flex items-center justify-center font-semibold text-blue-700 text-lg sm:text-xl"
           >
-            <p className="font-medium text-gray-700">{user.name}</p>
+            {user.name.charAt(0).toUpperCase()}
           </div>
-        ))}
-      </div>
+          <p className="font-medium text-gray-800 text-sm sm:text-base truncate">
+            {user.name}
+          </p>
+        </div>
+      ))}
+
+      {users.length === 0 && (
+        <p className="text-center text-gray-500 text-sm mt-4">
+          No other users found.
+        </p>
+      )}
     </div>
   );
 };

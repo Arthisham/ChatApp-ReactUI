@@ -1,6 +1,7 @@
 import React, { useState } from "react";
-import { api, setAuthToken } from "../api/api";
 import { useNavigate } from "react-router-dom";
+import { api } from "../api/api";
+import { requestFCMToken } from "../firebase/firebase";
 
 interface LoginProps {
   onLogin: (token: string, userId: string) => void;
@@ -20,13 +21,27 @@ const Login: React.FC<LoginProps> = ({ onLogin }) => {
 
     try {
       const res = await api.post("/auth/login", { email, password });
-      const token = res.data.access_token;
-      const userId = res.data.user.id;
-      setAuthToken(token);
-      onLogin(token, userId);
-      navigate("/userList"); 
+      const { access_token, user } = res.data.data;
+
+      localStorage.setItem("token", access_token);
+      localStorage.setItem("userId", user.id);
+
+      const fcmToken = await requestFCMToken();
+      if (fcmToken) {
+        await api.post(
+          "/user/update-fcm",
+          { fcmToken },
+          { headers: { Authorization: `Bearer ${access_token}` } }
+        );
+      }
+
+      onLogin(access_token, user.id);
+      navigate("/chat");
     } catch (err: any) {
-      setError(err.response?.data?.message || "Login failed");
+      console.error("Login error:", err);
+      setError(
+        err.response?.data?.message || "Login failed. Please check credentials."
+      );
     } finally {
       setLoading(false);
     }
@@ -70,7 +85,10 @@ const Login: React.FC<LoginProps> = ({ onLogin }) => {
 
         <p className="text-center text-sm text-gray-600 mt-4">
           Don’t have an account?{" "}
-          <a href="/register" className="text-blue-600 font-semibold hover:underline">
+          <a
+            href="/register"
+            className="text-blue-600 font-semibold hover:underline"
+          >
             Sign up
           </a>
         </p>
@@ -78,5 +96,4 @@ const Login: React.FC<LoginProps> = ({ onLogin }) => {
     </div>
   );
 };
-
 export default Login;
